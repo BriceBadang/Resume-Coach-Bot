@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Resume Coach Bot</title>
+  <link rel="stylesheet" href="/style.css">
+  <link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display&family=DM+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+</head>
+<body>
+
+  <header>
+    <div class="logo">⚡ ResumeCoach</div>
+    <p class="tagline">AI-powered feedback to land your next role</p>
+  </header>
+
+  <main>
+
+    <!-- UPLOAD SECTION -->
+    <section class="card" id="uploadSection">
+      <h2>Upload Your Resume</h2>
+      <p class="subtitle">Supports PDF files up to 5MB</p>
+
+      <form id="resumeForm" enctype="multipart/form-data">
+
+        <div class="file-drop" id="fileDrop">
+          <div class="file-drop-icon">📄</div>
+          <p id="fileLabel">Drag & drop your PDF here or <span class="browse">browse</span></p>
+          <input type="file" id="resumeFile" name="resumeFile" accept=".pdf" required>
+        </div>
+
+        <!-- Job Description (optional) -->
+        <div class="jd-section">
+          <label for="jobDescription">
+            🎯 Job Description <span class="optional">(optional — for match scoring)</span>
+          </label>
+          <textarea
+            id="jobDescription"
+            name="jobDescription"
+            placeholder="Paste the job description here to see how well your resume matches it..."
+            rows="5"
+          ></textarea>
+        </div>
+
+        <button type="submit" id="submitBtn">Analyze My Resume</button>
+      </form>
+    </section>
+
+    <!-- LOADING SPINNER -->
+    <div id="loadingSection" class="hidden">
+      <div class="spinner-wrap">
+        <div class="spinner"></div>
+        <p class="loading-text" id="loadingText">Analyzing your resume...</p>
+      </div>
+    </div>
+
+    <!-- RESULTS SECTION -->
+    <section class="card feedback hidden" id="feedbackSection">
+      <h2>Resume Feedback</h2>
+
+      <div id="score" class="result-block"></div>
+      <div id="matchScore" class="result-block"></div>
+      <div id="strengths" class="result-block"></div>
+      <div id="improvements" class="result-block"></div>
+      <div id="comments" class="result-block"></div>
+
+      <button id="resetBtn" class="secondary-btn">Analyze Another Resume</button>
+    </section>
+
+  </main>
+
+  <script src="/script.js"></script>
+</body>
+</html>
