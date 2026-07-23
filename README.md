@@ -61,8 +61,6 @@ npm install
 OPENAI_API_KEY=your_api_key_here
 ```
 
-> Never upload your `.env` file or API key to GitHub.
-
 ## Running the Application
 
 Start the server with:
