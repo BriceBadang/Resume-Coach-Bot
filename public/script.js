@@ -1,18 +1,21 @@
 document.addEventListener('DOMContentLoaded', () => {
-  const form         = document.getElementById('resumeForm');
-  const fileInput    = document.getElementById('resumeFile');
-  const fileDrop     = document.getElementById('fileDrop');
-  const fileLabel    = document.getElementById('fileLabel');
-  const submitBtn    = document.getElementById('submitBtn');
-  const uploadSection  = document.getElementById('uploadSection');
+  const form = document.getElementById('resumeForm');
+  const fileInput = document.getElementById('resumeFile');
+  const fileDrop = document.getElementById('fileDrop');
+  const fileLabel = document.getElementById('fileLabel');
+  const initialFileLabel = fileLabel.cloneNode(true);
+  const jobDescriptionInput = document.getElementById('jobDescription');
+  const submitBtn = document.getElementById('submitBtn');
+  const formError = document.getElementById('formError');
+  const uploadSection = document.getElementById('uploadSection');
   const loadingSection = document.getElementById('loadingSection');
   const feedbackSection = document.getElementById('feedbackSection');
-  const loadingText  = document.getElementById('loadingText');
-  const resetBtn     = document.getElementById('resetBtn');
+  const loadingText = document.getElementById('loadingText');
+  const resetBtn = document.getElementById('resetBtn');
+  const maxFileSize = 5 * 1024 * 1024;
 
-  // --- Drag & drop visual feedback ---
-  fileDrop.addEventListener('dragover', (e) => {
-    e.preventDefault();
+  fileDrop.addEventListener('dragover', (event) => {
+    event.preventDefault();
     fileDrop.classList.add('dragover');
   });
 
@@ -20,192 +23,182 @@ document.addEventListener('DOMContentLoaded', () => {
     fileDrop.classList.remove('dragover');
   });
 
-  fileDrop.addEventListener('drop', (e) => {
-    e.preventDefault();
+  fileDrop.addEventListener('drop', (event) => {
+    event.preventDefault();
     fileDrop.classList.remove('dragover');
-    if (e.dataTransfer.files.length) {
-      fileInput.files = e.dataTransfer.files;
-      updateFileLabel(e.dataTransfer.files[0].name);
+    if (event.dataTransfer.files.length) {
+      fileInput.files = event.dataTransfer.files;
+      updateFileLabel();
     }
   });
 
-  fileInput.addEventListener('change', () => {
-    if (fileInput.files.length) {
-      updateFileLabel(fileInput.files[0].name);
-    }
-  });
+  fileInput.addEventListener('change', updateFileLabel);
 
-  function updateFileLabel(name) {
-    fileLabel.textContent = `✅ ${name}`;
-    fileDrop.classList.add('file-selected');
+  function updateFileLabel() {
+    const file = fileInput.files[0];
+    fileDrop.classList.toggle('file-selected', Boolean(file));
+    if (file) {
+      fileLabel.textContent = `✅ ${file.name}`;
+    } else {
+      fileLabel.replaceChildren(...initialFileLabel.cloneNode(true).childNodes);
+    }
+    setFormError('');
   }
 
-  // --- Loading message rotation ---
+  function setFormError(message) {
+    formError.textContent = message;
+    formError.classList.toggle('hidden', !message);
+  }
+
   const loadingMessages = [
     'Analyzing your resume...',
     'Checking structure and clarity...',
     'Identifying strengths...',
     'Generating suggestions...',
-    'Almost done...'
+    'Almost done...',
   ];
 
-  let msgInterval;
-  function startLoadingMessages() {
-    let i = 0;
-    loadingText.textContent = loadingMessages[0];
-    msgInterval = setInterval(() => {
-      i = (i + 1) % loadingMessages.length;
-      loadingText.textContent = loadingMessages[i];
-    }, 2000);
-  }
-
-  function stopLoadingMessages() {
-    clearInterval(msgInterval);
-  }
-
-  // --- Show / hide sections ---
-  function showLoading() {
-    uploadSection.classList.add('hidden');
-    loadingSection.classList.remove('hidden');
-    feedbackSection.classList.add('hidden');
-    startLoadingMessages();
-  }
-
-  function showFeedback() {
-    stopLoadingMessages();
-    loadingSection.classList.add('hidden');
-    feedbackSection.classList.remove('hidden');
-    feedbackSection.scrollIntoView({ behavior: 'smooth' });
-  }
-
-  function showUpload() {
-    feedbackSection.classList.add('hidden');
-    loadingSection.classList.add('hidden');
-    uploadSection.classList.remove('hidden');
-    // Reset form
+  resetBtn.addEventListener('click', () => {
     form.reset();
-    fileLabel.innerHTML = 'Drag & drop your PDF here or <span class="browse">browse</span>';
-    fileDrop.classList.remove('file-selected');
-  }
+    updateFileLabel();
+    feedbackSection.classList.add('hidden');
+    uploadSection.classList.remove('hidden');
+  });
 
-  // --- Reset button ---
-  resetBtn.addEventListener('click', showUpload);
+  form.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    if (submitBtn.disabled) return;
 
-  // --- Form submit ---
-  form.addEventListener('submit', async (e) => {
-    e.preventDefault();
-
-    if (!fileInput.files.length) {
-      alert('Please choose a PDF file first.');
+    const file = fileInput.files[0];
+    if (!file) {
+      setFormError('Please choose a PDF file first.');
+      return;
+    }
+    if (!file.name.toLowerCase().endsWith('.pdf')) {
+      setFormError('Please upload a PDF file.');
+      return;
+    }
+    if (file.size > maxFileSize) {
+      setFormError('Your PDF must be 5 MB or smaller.');
       return;
     }
 
-    const jobDescription = document.getElementById('jobDescription').value.trim();
+    const jobDescription = jobDescriptionInput.value.trim();
     const formData = new FormData();
-    formData.append('resumeFile', fileInput.files[0]);
-    if (jobDescription) {
-      formData.append('jobDescription', jobDescription);
-    }
+    formData.append('resumeFile', file);
+    if (jobDescription) formData.append('jobDescription', jobDescription);
 
-    showLoading();
+    setFormError('');
+    submitBtn.disabled = true;
+    uploadSection.classList.add('hidden');
+    feedbackSection.classList.add('hidden');
+    loadingSection.classList.remove('hidden');
 
+    let messageIndex = 0;
+    loadingText.textContent = loadingMessages[messageIndex];
+    const messageInterval = setInterval(() => {
+      messageIndex = (messageIndex + 1) % loadingMessages.length;
+      loadingText.textContent = loadingMessages[messageIndex];
+    }, 2000);
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 60_000);
+
+    let success = false;
     try {
-      const res = await fetch('/feedback', {
+      const response = await fetch('/feedback', {
         method: 'POST',
         body: formData,
+        signal: controller.signal,
       });
-
-      if (!res.ok) {
-        throw new Error(`Server error: ${res.status}`);
+      const data = await response.json().catch(() => null);
+      if (controller.signal.aborted) {
+        setFormError('Resume analysis took too long. Please try again.');
+      } else if (!response.ok) {
+        setFormError(responseError(response.status, data));
+      } else if (!isFeedback(data?.feedback, Boolean(jobDescription))) {
+        setFormError('The server returned unexpected feedback. Please try again.');
+      } else {
+        renderFeedback(data.feedback);
+        success = true;
       }
-
-      const data = await res.json();
-      renderFeedback(data.feedback, !!jobDescription);
-      showFeedback();
-
-    } catch (err) {
-      console.error(err);
-      stopLoadingMessages();
-      showUpload();
-      alert('Something went wrong. Please try again.');
+    } catch {
+      setFormError(controller.signal.aborted
+        ? 'Resume analysis took too long. Please try again.'
+        : 'Could not reach the server. Check your connection and try again.');
+    } finally {
+      clearTimeout(timeout);
+      clearInterval(messageInterval);
+      submitBtn.disabled = false;
+      loadingSection.classList.add('hidden');
+      if (success) {
+        feedbackSection.classList.remove('hidden');
+        feedbackSection.scrollIntoView({ behavior: 'smooth' });
+      } else {
+        uploadSection.classList.remove('hidden');
+      }
     }
   });
 
-  // --- Render feedback into sections ---
-  function renderFeedback(feedback, hasJobDescription) {
-    // Score
-    const scoreMatch = feedback.match(/Resume Score[:\s]*(\d+)/i);
-    const scoreEl = document.getElementById('score');
-    if (scoreMatch) {
-      const score = parseInt(scoreMatch[1]);
-      const badgeClass = score >= 75 ? 'score-high' : score >= 50 ? 'score-mid' : 'score-low';
-      scoreEl.innerHTML = `
-        <h3>📊 Resume Score</h3>
-        <div class="score-badge ${badgeClass}">${score} / 100</div>
-        <p>${getScoreComment(score)}</p>
-      `;
-    } else {
-      scoreEl.innerHTML = '';
-    }
-
-    // Job match score
-    const matchEl = document.getElementById('matchScore');
-    if (hasJobDescription) {
-      const matchMatch = feedback.match(/Job Match Score[:\s]*(\d+)/i);
-      if (matchMatch) {
-        const match = parseInt(matchMatch[1]);
-        matchEl.innerHTML = `
-          <h3>🎯 Job Match Score</h3>
-          <div class="match-bar-wrap">
-            <div class="match-bar-bg">
-              <div class="match-bar-fill" style="width: ${match}%"></div>
-            </div>
-            <p class="match-label">${match}% match with the job description</p>
-          </div>
-        `;
-      } else {
-        matchEl.innerHTML = '';
-      }
-    } else {
-      matchEl.innerHTML = '';
-    }
-
-    // Strengths
-    const strengthsMatch = feedback.match(/(?:Three Main )?Strengths?[:\s]*([\s\S]*?)(?:Three Suggestions|Suggestions for Improvement|$)/i);
-    const strengthsEl = document.getElementById('strengths');
-    if (strengthsMatch) {
-      strengthsEl.innerHTML = `<h3>✅ Strengths</h3><ul>${formatList(strengthsMatch[1])}</ul>`;
-    } else {
-      strengthsEl.innerHTML = '';
-    }
-
-    // Improvements
-    const improvementsMatch = feedback.match(/(?:Three )?Suggestions? for Improvement[:\s]*([\s\S]*?)(?:Overall Comments|$)/i);
-    const improvementsEl = document.getElementById('improvements');
-    if (improvementsMatch) {
-      improvementsEl.innerHTML = `<h3>⚠️ Suggestions for Improvement</h3><ul>${formatList(improvementsMatch[1])}</ul>`;
-    } else {
-      improvementsEl.innerHTML = '';
-    }
-
-    // Overall comments
-    const commentsMatch = feedback.match(/Overall Comments?[:\s]*([\s\S]*)/i);
-    const commentsEl = document.getElementById('comments');
-    if (commentsMatch) {
-      const text = commentsMatch[1].replace(/\*\*/g, '').trim();
-      commentsEl.innerHTML = `<h3>📝 Overall Comments</h3><p>${text}</p>`;
-    } else {
-      commentsEl.innerHTML = '';
-    }
+  function responseError(status, data) {
+    if (typeof data?.error === 'string' && data.error.trim()) return data.error;
+    if (status === 413) return 'The upload is too large. Use a PDF up to 5 MB and shorten the job description.';
+    if (status === 429) return 'Too many requests. Please wait a moment and try again.';
+    return 'Could not analyze your resume. Please try again.';
   }
 
-  function formatList(text) {
-    return text
-      .replace(/\*\*/g, '')
-      .split('\n')
-      .filter(line => line.trim().match(/^[-\d•*]/))
-      .map(line => `<li>${line.replace(/^[-\d.•*]\s*/, '').trim()}</li>`)
-      .join('');
+  function isFeedback(feedback, hasJobDescription) {
+    const isScore = (value) => Number.isInteger(value) && value >= 0 && value <= 100;
+    const isTextList = (value) => Array.isArray(value) && value.every((item) => typeof item === 'string');
+    return feedback && isScore(feedback.resumeScore) &&
+      (hasJobDescription ? isScore(feedback.jobMatchScore) : feedback.jobMatchScore === null) &&
+      isTextList(feedback.strengths) && feedback.strengths.length === 3 &&
+      isTextList(feedback.improvements) && feedback.improvements.length === 3 &&
+      isTextList(feedback.missingKeywords) && typeof feedback.overallComments === 'string';
+  }
+
+  function element(tag, text, className) {
+    const node = document.createElement(tag);
+    if (text !== undefined) node.textContent = text;
+    if (className) node.className = className;
+    return node;
+  }
+
+  function renderList(id, title, entries) {
+    const list = element('ul');
+    list.append(...entries.map((entry) => element('li', entry)));
+    document.getElementById(id).replaceChildren(element('h3', title), list);
+  }
+
+  function renderFeedback(feedback) {
+    const { resumeScore, jobMatchScore, strengths, improvements, overallComments, missingKeywords } = feedback;
+    const badgeClass = resumeScore >= 75 ? 'score-high' : resumeScore >= 50 ? 'score-mid' : 'score-low';
+    document.getElementById('score').replaceChildren(
+      element('h3', '📊 Resume Score'),
+      element('div', `${resumeScore} / 100`, `score-badge ${badgeClass}`),
+      element('p', getScoreComment(resumeScore)),
+    );
+
+    const matchSection = document.getElementById('matchScore');
+    matchSection.replaceChildren();
+    if (jobMatchScore !== null) {
+      const wrap = element('div', undefined, 'match-bar-wrap');
+      const background = element('div', undefined, 'match-bar-bg');
+      const fill = element('div', undefined, 'match-bar-fill');
+      fill.style.width = `${jobMatchScore}%`;
+      background.append(fill);
+      wrap.append(background, element('p', `${jobMatchScore}% match with the job description`, 'match-label'));
+      if (missingKeywords.length) {
+        wrap.append(element('p', `Missing keywords or skills: ${missingKeywords.join(', ')}`, 'match-label'));
+      }
+      matchSection.append(element('h3', '🎯 Job Match Score'), wrap);
+    }
+
+    renderList('strengths', '✅ Strengths', strengths);
+    renderList('improvements', '⚠️ Suggestions for Improvement', improvements);
+    document.getElementById('comments').replaceChildren(
+      element('h3', '📝 Overall Comments'),
+      element('p', overallComments),
+    );
   }
 
   function getScoreComment(score) {

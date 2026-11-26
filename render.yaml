@@ -1,0 +1,13 @@
+services:
+  - type: web
+    name: resume-coach-bot-v2
+    runtime: node
+    plan: free
+    buildCommand: npm ci --omit=dev && npm test
+    startCommand: npm start
+    healthCheckPath: /healthz
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: OPENAI_API_KEY
+        sync: false

@@ -1,5 +1,3 @@
-@import url('https://fonts.googleapis.com/css2?family=DM+Serif+Display&family=DM+Sans:wght@400;500;600&display=swap');
-
 :root {
   --bg: #f0f4ff;
   --card-bg: #ffffff;
@@ -167,6 +165,23 @@ main {
 .jd-section textarea:focus {
   outline: none;
   border-color: var(--primary);
+}
+
+.privacy-notice {
+  margin-top: 16px;
+  color: var(--muted);
+  font-size: 0.85rem;
+  line-height: 1.5;
+}
+
+.privacy-notice a {
+  color: var(--primary);
+}
+
+.form-error {
+  margin-top: 16px;
+  color: var(--red);
+  font-size: 0.95rem;
 }
 
 /* BUTTONS */

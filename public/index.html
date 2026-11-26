@@ -21,7 +21,7 @@
       <h2>Upload Your Resume</h2>
       <p class="subtitle">Supports PDF files up to 5MB</p>
 
-      <form id="resumeForm" enctype="multipart/form-data">
+      <form id="resumeForm" action="/feedback" method="post" enctype="multipart/form-data">
 
         <div class="file-drop" id="fileDrop">
           <div class="file-drop-icon">📄</div>
@@ -42,6 +42,14 @@
           ></textarea>
         </div>
 
+        <p class="privacy-notice">
+          <strong>Privacy.</strong> ResumeCoach reads your PDF in memory and sends the extracted text and any job
+          description to OpenAI to generate feedback. The app does not save the PDF or feedback. OpenAI may
+          retain API content for abuse monitoring under its
+          <a href="https://developers.openai.com/api/docs/guides/your-data">API data policy</a>.
+          Remove personal details you do not want to share before uploading.
+        </p>
+        <p id="formError" class="form-error hidden" role="alert"></p>
         <button type="submit" id="submitBtn">Analyze My Resume</button>
       </form>
     </section>
